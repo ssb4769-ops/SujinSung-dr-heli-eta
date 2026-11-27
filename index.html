@@ -53,10 +53,6 @@
         </div>
 
         <div class="flex items-center gap-2 relative">
-          <button id="btnKakaoKeyModal" type="button"
-            class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition flex items-center gap-1.5">
-            <span id="kakaoKeyBtnLabel">카카오맵 키 설정</span>
-          </button>
 
           <button id="btnInfoToggle" type="button" aria-expanded="false" aria-label="안내 및 사용법 보기" title="안내 및 사용법"
             class="w-9 h-9 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center justify-center shrink-0">
@@ -889,7 +885,6 @@
       });
 
       // 카카오맵 키 모달
-      document.getElementById("btnKakaoKeyModal").addEventListener("click", openKakaoKeyModal);
       document.getElementById("btnOpenKeyFromOverlay").addEventListener("click", openKakaoKeyModal);
       document.getElementById("btnCloseKeyModal").addEventListener("click", closeKakaoKeyModal);
       document.getElementById("kakaoKeyModal").addEventListener("click", (e) => {
