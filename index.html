@@ -220,6 +220,10 @@
       <section class="lg:col-span-7 flex flex-col gap-4">
         <!-- 카카오맵 -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+          <div class="p-3 bg-slate-950/60 border-b border-slate-800 grid grid-cols-2 gap-2" role="tablist" aria-label="지도 보기 방식">
+            <button id="btnFocusIsland" type="button" class="view-btn py-3 rounded-xl text-sm sm:text-base font-bold border-2 transition">🏝️ 선택 섬 확대</button>
+            <button id="btnFocusOverview" type="button" class="view-btn py-3 rounded-xl text-sm sm:text-base font-bold border-2 transition">🗺️ 전남 광역 보기</button>
+          </div>
           <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-3 text-xs">
               <span class="font-bold text-white">카카오맵 시뮬레이션</span>
@@ -231,10 +235,6 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="btnToggleHeliLine" type="button"
                 class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-200 border border-sky-500/40 transition">헬기 경로: 표시</button>
-              <button id="btnFocusIsland" type="button"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">선택 섬 확대</button>
-              <button id="btnFocusOverview" type="button"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">전남 광역 보기</button>
             </div>
           </div>
 
@@ -390,6 +390,7 @@
       kakaoReady: false,
       kakaoMap: null,
       kakaoOverlays: [],
+      overviewOverlays: [],
       needsRecenter: true,  // 섬 변경/보기 버튼일 때만 지도 이동 (클릭할 때마다 튀지 않도록)
       windEnabled: true,
       wind: null,           // { speedKmh, fromDeg, time, islandRank }
@@ -883,28 +884,20 @@
 
       const add = (obj) => { obj.setMap(map); state.kakaoOverlays.push(obj); };
 
+      const overview = state.mapViewMode === "overview";
       add(new maps.Marker({ position: islandLL }));
-      add(createBadgeOverlay(maps, islandLL, `섬 중심: ${isl.name}`, "#fbbf24"));
-
       add(new maps.Marker({ position: handoverLL }));
-      add(createBadgeOverlay(maps, handoverLL, `인계점: ${state.handover.label.replace(/^[①②]\s*/, "").split(" (")[0]}`, "#34d399"));
-
       add(new maps.Marker({ position: originLL }));
-      add(createBadgeOverlay(maps, originLL, `환자 위치 (약 ${eta.leg1Minutes}분)`, "#fb7185"));
+      if (overview) {
+        // 광역 보기: 선택 섬은 말풍선 하나로만 표시
+        add(createBadgeOverlay(maps, handoverLL, `#${isl.rank} ${isl.name} (선택 · 총 ${eta.totalMinutes}분)`, "#34d399"));
+      } else {
+        add(createBadgeOverlay(maps, islandLL, `섬 중심: ${isl.name}`, "#fbbf24"));
+        add(createBadgeOverlay(maps, handoverLL, `인계점: ${state.handover.label.replace(/^[①②]\s*/, "").split(" (")[0]}`, "#34d399"));
+        add(createBadgeOverlay(maps, originLL, `환자 위치 (약 ${eta.leg1Minutes}분)`, "#fb7185"));
+      }
 
       add(new maps.Polyline({ path: [originLL, handoverLL], strokeWeight: 4, strokeColor: "#fb7185", strokeOpacity: 0.95, strokeStyle: "solid" }));
-
-      if (state.mapViewMode === "overview") {
-        TOP_20_ISLANDS.forEach((o) => {
-          if (o.rank === isl.rank) return;
-          const el = document.createElement("div");
-          el.style.cssText = "display:flex;align-items:center;gap:3px;cursor:pointer;font-size:11px;font-weight:700;color:#0f172a;background:rgba(255,255,255,0.92);border:1.5px solid #f59e0b;border-radius:9999px;padding:1px 6px 1px 3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)";
-          el.innerHTML = `<span style="background:#f59e0b;color:#fff;border-radius:9999px;padding:0 4px;font-size:10px">${o.rank}</span>${escapeHtml(o.name)}`;
-          el.title = `#${o.rank} ${o.city} ${o.name} — 클릭하면 이 섬을 선택합니다`;
-          el.addEventListener("click", (ev) => { ev.stopPropagation(); state.mapViewMode = "overview"; initIslandSimulation(o.rank); });
-          add(new maps.CustomOverlay({ position: new maps.LatLng(o.lat, o.lng), content: el, yAnchor: 0.5, xAnchor: 0.5, clickable: true }));
-        });
-      }
 
       if (state.showHeliLine) {
         add(new maps.Marker({ position: baseLL }));
@@ -926,6 +919,79 @@
         }
         state.needsRecenter = false;
       }
+      renderOverviewIslands();
+    }
+
+    /**
+     * 광역 보기 섬 이름표 — 화면에서 가까이 붙은 섬은 묶음 동그라미로 합치고(클릭 시 확대),
+     * 공간이 있으면 '번호+이름', 이름표끼리 겹치면 '번호'만 표시
+     */
+    function renderOverviewIslands() {
+      state.overviewOverlays.forEach((o) => o.setMap(null));
+      state.overviewOverlays = [];
+      if (!state.kakaoReady || !state.kakaoMap || state.mapViewMode !== "overview") return;
+      const maps = window.kakao.maps;
+      const map = state.kakaoMap;
+      const proj = map.getProjection();
+      const CLUSTER_PX = 30;
+
+      const items = TOP_20_ISLANDS.filter((o) => o.rank !== state.selectedRank).map((o) => {
+        const ll = new maps.LatLng(o.lat, o.lng);
+        const pt = proj.containerPointFromCoords(ll);
+        return { o, ll, x: pt.x, y: pt.y };
+      });
+
+      // 1) 화면 거리 기준 묶기
+      const clusters = [];
+      items.forEach((it) => {
+        const c = clusters.find((c) => Math.hypot(c.x - it.x, c.y - it.y) < CLUSTER_PX);
+        if (c) {
+          c.items.push(it);
+          c.x = c.items.reduce((a, b) => a + b.x, 0) / c.items.length;
+          c.y = c.items.reduce((a, b) => a + b.y, 0) / c.items.length;
+        } else clusters.push({ x: it.x, y: it.y, items: [it] });
+      });
+
+      const placed = [];
+      const overlaps = (r) => placed.some((p) => r.x1 < p.x2 && r.x2 > p.x1 && r.y1 < p.y2 && r.y2 > p.y1);
+      const show = (ll, el) => {
+        const ov = new maps.CustomOverlay({ position: ll, content: el, xAnchor: 0.5, yAnchor: 0.5, clickable: true, zIndex: 3 });
+        ov.setMap(map);
+        state.overviewOverlays.push(ov);
+      };
+      const pick = (o) => (ev) => { ev.stopPropagation(); initIslandSimulation(o.rank); };
+
+      clusters.sort((a, b) => b.items.length - a.items.length).forEach((c) => {
+        if (c.items.length > 1) {
+          const cities = [...new Set(c.items.map((it) => it.o.city))];
+          const ranks = c.items.map((it) => it.o.rank).sort((a, b) => a - b);
+          const el = document.createElement("div");
+          el.style.cssText = "cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;height:46px;padding:0 8px;border-radius:9999px;background:#f59e0b;color:#0f172a;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.45);font-weight:800;line-height:1.05;white-space:nowrap";
+          el.innerHTML = `<span style="font-size:11px">${cities.length === 1 ? escapeHtml(cities[0]) : "섬"}</span><span style="font-size:14px">${c.items.length}곳</span>`;
+          el.title = `클릭하면 확대 · 포함: ${ranks.map((r) => "#" + r).join(", ")}`;
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const b = new maps.LatLngBounds();
+            c.items.forEach((it) => b.extend(it.ll));
+            map.setBounds(b, 80, 80, 80, 80);
+          });
+          const ll = proj.coordsFromContainerPoint(new maps.Point(c.x, c.y));
+          show(ll, el);
+          placed.push({ x1: c.x - 26, x2: c.x + 26, y1: c.y - 26, y2: c.y + 26 });
+          return;
+        }
+        const it = c.items[0];
+        const fullW = 30 + it.o.name.length * 12;
+        const full = { x1: it.x - fullW / 2, x2: it.x + fullW / 2, y1: it.y - 11, y2: it.y + 11 };
+        const compact = !overlaps(full) ? false : true;
+        const el = document.createElement("div");
+        el.style.cssText = "cursor:pointer;display:flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#0f172a;background:rgba(255,255,255,.95);border:2px solid #f59e0b;border-radius:9999px;padding:1px " + (compact ? "1px" : "7px") + " 1px 1px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)";
+        el.innerHTML = `<span style="background:#f59e0b;color:#fff;border-radius:9999px;min-width:18px;text-align:center;padding:0 4px;font-size:11px">${it.o.rank}</span>${compact ? "" : escapeHtml(it.o.name)}`;
+        el.title = `#${it.o.rank} ${it.o.city} ${it.o.name} — 클릭하면 이 섬을 선택합니다`;
+        el.addEventListener("click", pick(it.o));
+        show(it.ll, el);
+        placed.push(compact ? { x1: it.x - 12, x2: it.x + 12, y1: it.y - 11, y2: it.y + 11 } : full);
+      });
     }
 
     function loadKakaoMapSdk(key) {
@@ -975,6 +1041,8 @@
             state.kakaoMap.addControl(new window.kakao.maps.ZoomControl(), window.kakao.maps.ControlPosition.RIGHT);
             state.kakaoMap.addControl(new window.kakao.maps.MapTypeControl(), window.kakao.maps.ControlPosition.TOPRIGHT);
 
+            window.kakao.maps.event.addListener(state.kakaoMap, "idle", renderOverviewIslands);
+
             window.kakao.maps.event.addListener(state.kakaoMap, "click", (mouseEvent) => {
               const latlng = mouseEvent.latLng;
               state.origin = { lat: latlng.getLat(), lng: latlng.getLng(), label: "지도 클릭 위치" };
@@ -1005,7 +1073,18 @@
     // =========================================================================
     // 6. 통합 업데이트 및 이벤트
     // =========================================================================
+    function renderViewButtons() {
+      [["btnFocusIsland", "island"], ["btnFocusOverview", "overview"]].forEach(([id, mode]) => {
+        const on = state.mapViewMode === mode;
+        document.getElementById(id).className = `view-btn py-3 rounded-xl text-sm sm:text-base font-bold border-2 transition ${
+          on ? "bg-sky-500/25 text-white border-sky-400 shadow-lg shadow-sky-500/10" : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500 hover:text-white"
+        }`;
+        document.getElementById(id).setAttribute("aria-pressed", String(on));
+      });
+    }
+
     function updateSimulationAndMap() {
+      renderViewButtons();
       const eta = computeEta();
       renderEtaPanel(eta);
       renderTop20Table();
