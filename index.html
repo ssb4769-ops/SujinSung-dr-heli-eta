@@ -119,13 +119,13 @@
 
           <div>
             <div class="text-xs font-medium text-slate-300 mb-1.5">환자 → 인계점 이동수단</div>
-            <div id="transportButtons" class="grid grid-cols-2 gap-2"></div>
+            <div id="transportButtons" class="grid grid-cols-3 gap-2"></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
               <div class="flex items-center justify-between text-xs mb-1.5">
-                <span class="text-slate-300 font-medium">닥터헬기 순항속도</span>
+                <span class="text-slate-300 font-medium">닥터헬기 순항속도 (무풍 기준)</span>
                 <span id="heliSpeedVal" class="text-sky-300 font-bold">210 km/h</span>
               </div>
               <input id="heliSpeedRange" type="range" min="180" max="240" step="5" value="210" class="w-full accent-sky-500 cursor-pointer" />
@@ -139,6 +139,31 @@
               <input id="prepTimeRange" type="range" min="2" max="15" step="1" value="5" class="w-full accent-emerald-500 cursor-pointer" />
               <div class="flex justify-between text-[10px] text-slate-500 mt-1"><span>2분</span><span>5분</span><span>15분</span></div>
             </div>
+          </div>
+
+          <!-- 실시간 풍속 반영 -->
+          <div class="bg-slate-950/80 border border-sky-800/50 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-sky-200">실시간 풍속 반영 헬기 속도</div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnWindRefresh" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">새로고침</button>
+                <label class="flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer select-none">
+                  <input id="windToggle" type="checkbox" checked class="accent-sky-500" /> 반영
+                </label>
+              </div>
+            </div>
+            <div id="windSummary" class="text-[11px] text-slate-400">풍속 정보를 불러오는 중...</div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">출동 (병원 → 섬)</div>
+                <div id="gsOutVal" class="font-bold text-sky-300 mt-0.5">-- km/h</div>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 rounded-lg p-2">
+                <div class="text-[10px] text-slate-400">복귀 (섬 → 병원)</div>
+                <div id="gsRetVal" class="font-bold text-sky-300 mt-0.5">-- km/h</div>
+              </div>
+            </div>
+            <div id="windUpdated" class="text-[10px] text-slate-500"></div>
           </div>
         </div>
 
@@ -182,11 +207,22 @@
               <div class="flex items-start gap-2.5">
                 <span class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
                 <div>
-                  <div class="text-xs font-bold text-white">목포한국병원 거점 닥터헬기 비행 (편도)</div>
+                  <div class="text-xs font-bold text-white">목포한국병원 거점 닥터헬기 출동 비행</div>
                   <div id="leg3Detail" class="text-[11px] text-slate-400 mt-0.5">직선거리 계산 중...</div>
                 </div>
               </div>
               <div id="leg3Eta" class="text-sm font-bold text-sky-300 shrink-0">--분</div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/40 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
+                <div>
+                  <div class="text-xs font-bold text-white">환자 탑승 후 목포한국병원 복귀 비행</div>
+                  <div id="leg4Detail" class="text-[11px] text-slate-400 mt-0.5">계산 중...</div>
+                </div>
+              </div>
+              <div id="leg4Eta" class="text-sm font-bold text-violet-300 shrink-0">--분</div>
             </div>
           </div>
 
@@ -329,7 +365,8 @@
 
     const TRANSPORT_MODES = [
       { id: "walk", label: "도보 이동", speedKmh: 4, factor: 1.25 },
-      { id: "village_car", label: "경차·마을차량", speedKmh: 20, factor: 1.35 }
+      { id: "village_car", label: "경차·마을차량", speedKmh: 20, factor: 1.35 },
+      { id: "amb_boat", label: "구급차·선박 연계", speedKmh: 30, factor: 1.3 }
     ];
 
     const STORAGE_KEY_KAKAO = "jeollanam_dr_heli_kakao_js_key";
@@ -351,7 +388,11 @@
       kakaoReady: false,
       kakaoMap: null,
       kakaoOverlays: [],
-      needsRecenter: true   // 섬 변경/보기 버튼일 때만 지도 이동 (클릭할 때마다 튀지 않도록)
+      needsRecenter: true,  // 섬 변경/보기 버튼일 때만 지도 이동 (클릭할 때마다 튀지 않도록)
+      windEnabled: true,
+      wind: null,           // { speedKmh, fromDeg, time, islandRank }
+      windStatus: "idle",   // idle | loading | ok | error
+      windReqId: 0
     };
 
     // 브라우저 저장소 접근 (사생활 보호 모드 등에서 오류가 나도 앱이 멈추지 않도록)
@@ -386,6 +427,106 @@
         Math.sin(dLat / 2) ** 2 +
         Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /** 출발점 → 도착점 진행 방위각 (북=0°, 시계방향) */
+    function bearingDeg(lat1, lng1, lat2, lng2) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng2 - lng1));
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+
+    /**
+     * 바람을 반영한 대지속도(km/h)
+     * wind.fromDeg: 바람이 불어오는 방향(기상 표기), wind.speedKmh: 풍속
+     * 맞바람 성분 = 풍속 × cos(풍향 − 진로), 옆바람 성분은 기수 보정으로 속도 일부 상쇄
+     */
+    function groundSpeedKmh(tasKmh, courseDeg, wind) {
+      if (!wind) return { gs: tasKmh, head: 0, cross: 0 };
+      const rel = ((wind.fromDeg - courseDeg) * Math.PI) / 180;
+      const head = wind.speedKmh * Math.cos(rel);    // + 맞바람, − 뒷바람
+      const cross = wind.speedKmh * Math.sin(rel);
+      const along = Math.sqrt(Math.max(0, tasKmh * tasKmh - cross * cross));
+      return { gs: Math.max(60, along - head), head, cross };
+    }
+
+    const COMPASS_16 = ["북", "북북동", "북동", "동북동", "동", "동남동", "남동", "남남동", "남", "남남서", "남서", "서남서", "서", "서북서", "북서", "북북서"];
+    function compassName(deg) {
+      return COMPASS_16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+    }
+
+    /** 실시간 바람 조회 (Open-Meteo, 키 불필요): 병원·중간지점·섬 3곳 풍속 벡터 평균 */
+    async function fetchWindForIsland(island) {
+      const reqId = ++state.windReqId;
+      state.windStatus = "loading";
+      renderWindPanel(computeEta());
+      const pts = [
+        [MOKPO_HOSPITAL_BASE.lat, MOKPO_HOSPITAL_BASE.lng],
+        [(MOKPO_HOSPITAL_BASE.lat + island.lat) / 2, (MOKPO_HOSPITAL_BASE.lng + island.lng) / 2],
+        [island.lat, island.lng]
+      ];
+      const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+        latitude: pts.map((p) => p[0].toFixed(4)).join(","),
+        longitude: pts.map((p) => p[1].toFixed(4)).join(","),
+        current: "wind_speed_10m,wind_direction_10m",
+        wind_speed_unit: "kmh",
+        timezone: "Asia/Seoul"
+      });
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        let data = await res.json();
+        if (!Array.isArray(data)) data = [data];
+        // 바람이 '불어가는' 방향 벡터로 평균
+        let u = 0, v = 0, n = 0, time = "";
+        data.forEach((d) => {
+          if (!d.current) return;
+          const spd = d.current.wind_speed_10m, from = d.current.wind_direction_10m;
+          const to = ((from + 180) * Math.PI) / 180;
+          u += spd * Math.sin(to); v += spd * Math.cos(to); n++; time = d.current.time;
+        });
+        if (!n) throw new Error("no data");
+        u /= n; v /= n;
+        const speedKmh = Math.sqrt(u * u + v * v);
+        const fromDeg = ((Math.atan2(u, v) * 180) / Math.PI + 180 + 360) % 360;
+        if (reqId !== state.windReqId) return;
+        state.wind = { speedKmh, fromDeg, time, islandRank: island.rank };
+        state.windStatus = "ok";
+      } catch (err) {
+        if (reqId !== state.windReqId) return;
+        state.wind = null;
+        state.windStatus = "error";
+      }
+      updateSimulationAndMap();
+    }
+
+    function renderWindPanel(eta) {
+      const sum = document.getElementById("windSummary");
+      const upd = document.getElementById("windUpdated");
+      const fmt = (g) => `${Math.round(g.gs)} km/h`;
+      const diff = (g) => {
+        const d = Math.round(g.gs - state.heliSpeedKmh);
+        return d === 0 ? "" : ` <span class="${d < 0 ? "text-rose-300" : "text-emerald-300"} font-semibold">(${d > 0 ? "+" : ""}${d})</span>`;
+      };
+      document.getElementById("gsOutVal").innerHTML = fmt(eta.out) + (eta.useWind ? diff(eta.out) : "");
+      document.getElementById("gsRetVal").innerHTML = fmt(eta.ret) + (eta.useWind ? diff(eta.ret) : "");
+
+      if (!state.windEnabled) {
+        sum.textContent = `풍속 반영 꺼짐 · 무풍 기준 순항속도 ${state.heliSpeedKmh} km/h로 계산합니다.`;
+      } else if (state.windStatus === "loading") {
+        sum.textContent = `${eta.island.name} 항로의 실시간 바람을 불러오는 중...`;
+      } else if (state.windStatus === "error" || !state.wind) {
+        sum.textContent = "바람 정보를 불러오지 못해 무풍 기준으로 계산합니다. (새로고침을 눌러 다시 시도)";
+      } else {
+        const w = state.wind;
+        const head = eta.out.head;
+        const kind = Math.abs(head) < 3 ? "옆바람 위주" : head > 0 ? "출동 시 맞바람 · 복귀 시 뒷바람" : "출동 시 뒷바람 · 복귀 시 맞바람";
+        sum.innerHTML = `<strong class="text-slate-200">${compassName(w.fromDeg)}풍 ${(w.speedKmh / 3.6).toFixed(1)} m/s</strong> (${Math.round(w.speedKmh)} km/h, ${Math.round(w.fromDeg)}°) · 항로 방향 ${compassName(eta.courseDeg)}(${Math.round(eta.courseDeg)}°) · ${kind}`;
+      }
+      upd.textContent = state.windEnabled && state.wind && state.windStatus === "ok"
+        ? `기준 시각 ${state.wind.time.replace("T", " ")} (한국시간) · 지상 10m 풍속, 병원·중간지점·섬 3곳 평균 · 출처 Open-Meteo`
+        : "";
     }
 
     /** 섬 면적에 비례한 시뮬레이션 반경 */
@@ -446,6 +587,7 @@
       state.handover = candidates[0];
       state.origin = getDefaultOrigin(island);
       state.needsRecenter = true;
+      if (state.windEnabled) fetchWindForIsland(island);
 
       renderIslandSelect();
       renderHandoverSelect(candidates);
@@ -464,16 +606,21 @@
       // 2) 인계 준비
       const leg2Minutes = state.prepTimeMin;
 
-      // 3) 목포한국병원 → 인계점 편도 비행 (+2분 이착륙 여유)
+      // 3) 목포한국병원 → 인계점 출동 비행 / 4) 인계점 → 병원 복귀 비행 (각 +2분 이착륙 여유)
       const heliDistKm = haversineKm(MOKPO_HOSPITAL_BASE.lat, MOKPO_HOSPITAL_BASE.lng, state.handover.lat, state.handover.lng);
-      const leg3Minutes = Math.max(2, Math.round((heliDistKm / state.heliSpeedKmh) * 60) + 2);
+      const courseDeg = bearingDeg(MOKPO_HOSPITAL_BASE.lat, MOKPO_HOSPITAL_BASE.lng, state.handover.lat, state.handover.lng);
+      const useWind = state.windEnabled && state.wind && state.wind.islandRank === island.rank;
+      const out = groundSpeedKmh(state.heliSpeedKmh, courseDeg, useWind ? state.wind : null);
+      const ret = groundSpeedKmh(state.heliSpeedKmh, (courseDeg + 180) % 360, useWind ? state.wind : null);
+      const leg3Minutes = Math.max(2, Math.round((heliDistKm / out.gs) * 60) + 2);
+      const leg4Minutes = Math.max(2, Math.round((heliDistKm / ret.gs) * 60) + 2);
 
       // 총: (지상 이동+준비) vs (헬기 도착) 중 늦은 시점 + 병원 복귀 비행
       const groundAndPrepMin = leg1Minutes + leg2Minutes;
       const meetMinutes = Math.max(groundAndPrepMin, leg3Minutes);
-      const totalMinutes = meetMinutes + leg3Minutes;
+      const totalMinutes = meetMinutes + leg4Minutes;
 
-      return { island, mode, directToHandoverKm, adjustedToHandoverKm, leg1Minutes, leg2Minutes, heliDistKm, leg3Minutes, groundAndPrepMin, meetMinutes, totalMinutes };
+      return { island, mode, directToHandoverKm, adjustedToHandoverKm, leg1Minutes, leg2Minutes, heliDistKm, courseDeg, useWind, out, ret, leg3Minutes, leg4Minutes, groundAndPrepMin, meetMinutes, totalMinutes };
     }
 
     // =========================================================================
@@ -545,13 +692,18 @@
       document.getElementById("leg1Detail").textContent =
         `${eta.mode.label}(${eta.mode.speedKmh} km/h) · 추정 이동거리 ${eta.adjustedToHandoverKm.toFixed(2)} km`;
       document.getElementById("leg2Eta").textContent = `${eta.leg2Minutes}분`;
+      const windTag = eta.useWind ? "풍속 반영" : "무풍";
       document.getElementById("leg3Eta").textContent = `약 ${eta.leg3Minutes}분`;
       document.getElementById("leg3Detail").textContent =
-        `목포한국병원 → ${eta.island.name} 직선 약 ${eta.heliDistKm.toFixed(1)} km (${state.heliSpeedKmh} km/h, 이착륙 +2분)`;
+        `목포한국병원 → ${eta.island.name} 직선 약 ${eta.heliDistKm.toFixed(1)} km · 대지속도 ${Math.round(eta.out.gs)} km/h(${windTag}) · 이착륙 +2분`;
+      document.getElementById("leg4Eta").textContent = `약 ${eta.leg4Minutes}분`;
+      document.getElementById("leg4Detail").textContent =
+        `${eta.island.name} → 목포한국병원 약 ${eta.heliDistKm.toFixed(1)} km · 대지속도 ${Math.round(eta.ret.gs)} km/h(${windTag}) · 이착륙 +2분`;
 
       const waitWho = eta.groundAndPrepMin >= eta.leg3Minutes ? "헬기가 환자를 기다림" : "환자가 헬기를 기다림";
       document.getElementById("totalFormulaText").textContent =
-        `계산: max(환자 이동+준비 ${eta.groundAndPrepMin}분, 헬기 도착 ${eta.leg3Minutes}분) = ${eta.meetMinutes}분 (${waitWho}) + 병원 복귀 비행 ${eta.leg3Minutes}분 = ${eta.totalMinutes}분`;
+        `계산: max(①환자 이동+②준비 ${eta.groundAndPrepMin}분, ③헬기 출동 ${eta.leg3Minutes}분) = ${eta.meetMinutes}분 (${waitWho}) + ④병원 복귀 ${eta.leg4Minutes}분 = ${eta.totalMinutes}분`;
+      renderWindPanel(eta);
 
       const ferryText =
         eta.island.ferry === "운항"
@@ -795,6 +947,17 @@
         updateSimulationAndMap();
       });
 
+      document.getElementById("windToggle").addEventListener("change", (e) => {
+        state.windEnabled = e.target.checked;
+        if (state.windEnabled && (!state.wind || state.wind.islandRank !== state.selectedRank)) fetchWindForIsland(getSelectedIsland());
+        else updateSimulationAndMap();
+      });
+
+      document.getElementById("btnWindRefresh").addEventListener("click", () => {
+        if (!state.windEnabled) { state.windEnabled = true; document.getElementById("windToggle").checked = true; }
+        fetchWindForIsland(getSelectedIsland());
+      });
+
       document.getElementById("prepTimeRange").addEventListener("input", (e) => {
         state.prepTimeMin = Number(e.target.value);
         document.getElementById("prepTimeVal").textContent = `${state.prepTimeMin} 분`;
@@ -882,6 +1045,7 @@
     renderTransportButtons();
     bindEvents();
     initIslandSimulation(1);
+    setInterval(() => { if (state.windEnabled) fetchWindForIsland(getSelectedIsland()); }, 10 * 60 * 1000);
     loadKakaoMapSdk(state.kakaoKey);
   </script>
 </body>
