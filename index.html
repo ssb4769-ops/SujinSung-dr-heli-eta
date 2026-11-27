@@ -382,7 +382,7 @@
       transportId: "village_car",
       heliSpeedKmh: 210,
       prepTimeMin: 5,
-      mapViewMode: "island",
+      mapViewMode: "overview", // 접속 시 전남 광역 보기로 시작 (섬 이름표가 바로 보이도록)
       showHeliLine: true,
       searchQuery: "",
       tableSort: "score",   // score | eta
@@ -894,17 +894,16 @@
 
       add(new maps.Polyline({ path: [originLL, handoverLL], strokeWeight: 4, strokeColor: "#fb7185", strokeOpacity: 0.95, strokeStyle: "solid" }));
 
-      if (state.mapViewMode === "overview") {
-        TOP_20_ISLANDS.forEach((o) => {
-          if (o.rank === isl.rank) return;
-          const el = document.createElement("div");
-          el.style.cssText = "display:flex;align-items:center;gap:3px;cursor:pointer;font-size:11px;font-weight:700;color:#0f172a;background:rgba(255,255,255,0.92);border:1.5px solid #f59e0b;border-radius:9999px;padding:1px 6px 1px 3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)";
-          el.innerHTML = `<span style="background:#f59e0b;color:#fff;border-radius:9999px;padding:0 4px;font-size:10px">${o.rank}</span>${escapeHtml(o.name)}`;
-          el.title = `#${o.rank} ${o.city} ${o.name} — 클릭하면 이 섬을 선택합니다`;
-          el.addEventListener("click", (ev) => { ev.stopPropagation(); state.mapViewMode = "overview"; initIslandSimulation(o.rank); });
-          add(new maps.CustomOverlay({ position: new maps.LatLng(o.lat, o.lng), content: el, yAnchor: 0.5, xAnchor: 0.5, clickable: true }));
-        });
-      }
+      // TOP 20 섬 이름표: 보기 방식과 상관없이 항상 표시 (겹쳐도 그대로 표시)
+      TOP_20_ISLANDS.forEach((o) => {
+        if (o.rank === isl.rank) return;
+        const el = document.createElement("div");
+        el.style.cssText = "display:flex;align-items:center;gap:3px;cursor:pointer;font-size:11px;font-weight:700;color:#0f172a;background:rgba(255,255,255,0.92);border:1.5px solid #f59e0b;border-radius:9999px;padding:1px 6px 1px 3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)";
+        el.innerHTML = `<span style="background:#f59e0b;color:#fff;border-radius:9999px;padding:0 4px;font-size:10px">${o.rank}</span>${escapeHtml(o.name)}`;
+        el.title = `#${o.rank} ${o.city} ${o.name} — 클릭하면 이 섬을 선택합니다`;
+        el.addEventListener("click", (ev) => { ev.stopPropagation(); initIslandSimulation(o.rank); });
+        add(new maps.CustomOverlay({ position: new maps.LatLng(o.lat, o.lng), content: el, yAnchor: 0.5, xAnchor: 0.5, clickable: true }));
+      });
 
       if (state.showHeliLine) {
         add(new maps.Marker({ position: baseLL }));
