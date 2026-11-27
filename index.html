@@ -933,7 +933,7 @@
       const maps = window.kakao.maps;
       const map = state.kakaoMap;
       const proj = map.getProjection();
-      const CLUSTER_PX = 30;
+      const CLUSTER_PX = 54;
 
       const items = TOP_20_ISLANDS.filter((o) => o.rank !== state.selectedRank).map((o) => {
         const ll = new maps.LatLng(o.lat, o.lng);
@@ -941,16 +941,21 @@
         return { o, ll, x: pt.x, y: pt.y };
       });
 
-      // 1) 화면 거리 기준 묶기
-      const clusters = [];
-      items.forEach((it) => {
-        const c = clusters.find((c) => Math.hypot(c.x - it.x, c.y - it.y) < CLUSTER_PX);
-        if (c) {
-          c.items.push(it);
-          c.x = c.items.reduce((a, b) => a + b.x, 0) / c.items.length;
-          c.y = c.items.reduce((a, b) => a + b.y, 0) / c.items.length;
-        } else clusters.push({ x: it.x, y: it.y, items: [it] });
-      });
+      // 1) 화면 거리 기준 묶기 — 가장 가까운 두 묶음을 기준 거리 이내일 때까지 반복해서 합침
+      let clusters = items.map((it) => ({ x: it.x, y: it.y, items: [it] }));
+      for (;;) {
+        let best = null;
+        for (let i = 0; i < clusters.length; i++)
+          for (let j = i + 1; j < clusters.length; j++) {
+            const d = Math.hypot(clusters[i].x - clusters[j].x, clusters[i].y - clusters[j].y);
+            if (d < CLUSTER_PX && (!best || d < best.d)) best = { i, j, d };
+          }
+        if (!best) break;
+        const a = clusters[best.i], b = clusters[best.j];
+        const merged = a.items.concat(b.items);
+        clusters[best.i] = { items: merged, x: merged.reduce((s, it) => s + it.x, 0) / merged.length, y: merged.reduce((s, it) => s + it.y, 0) / merged.length };
+        clusters.splice(best.j, 1);
+      }
 
       const placed = [];
       const overlaps = (r) => placed.some((p) => r.x1 < p.x2 && r.x2 > p.x1 && r.y1 < p.y2 && r.y2 > p.y1);
