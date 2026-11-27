@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>전남 닥터헬기 신규 인계점 ETA 시뮬레이터 (TOP 20)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- =========================================================================
+       카카오맵 JavaScript SDK 설정 안내:
+       아래 KAKAO_APP_KEY 상수에 미리 키를 넣어둘 수도 있고, 화면의
+       '카카오맵 키 설정' 버튼으로 브라우저에서 직접 입력해 저장할 수도 있습니다.
+       ========================================================================= -->
+  <script>
+    const KAKAO_APP_KEY = ""; // 예: "YOUR_KAKAO_JAVASCRIPT_APP_KEY"
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.55); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.75); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-30 backdrop-blur">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/40 flex items-center justify-center text-rose-400 font-bold text-[10px] shrink-0">
+            H-ETA
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+                전남 닥터헬기 신규 인계점 ETA 시뮬레이터
+              </h1>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                TOP 20 후보 도서
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">
+              지도 클릭으로 환자 발생 위치 지정 및 인계점·닥터헬기 이동 시간 시뮬레이션
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 relative">
+          <button id="btnKakaoKeyModal" type="button"
+            class="px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition flex items-center gap-1.5">
+            <span id="kakaoKeyBtnLabel">카카오맵 키 설정</span>
+          </button>
+
+          <button id="btnInfoToggle" type="button" aria-expanded="false" aria-label="안내 및 사용법 보기" title="안내 및 사용법"
+            class="w-9 h-9 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center justify-center shrink-0">
+            i
+          </button>
+
+          <div id="infoPopover"
+            class="hidden absolute right-0 top-12 w-80 sm:w-96 bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl z-40 text-xs text-slate-300 space-y-2.5 leading-relaxed">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="font-bold text-white text-sm">시뮬레이터 안내</span>
+              <button id="btnCloseInfoPopover" type="button" class="text-slate-400 hover:text-white px-2 py-0.5 rounded-lg bg-slate-800 text-[11px]">닫기</button>
+            </div>
+            <p>
+              본 시뮬레이터는 실제 119 상황실 관제 시스템이 아니며, 전남 TOP 20 후보 도서 데이터를 바탕으로 <strong>가상 환자 위치 → 인계점 이동 시간</strong>과 <strong>목포한국병원 거점 닥터헬기 이송 시간</strong>을 사전 시뮬레이션하기 위한 도구입니다.
+            </p>
+            <p>
+              <strong class="text-sky-300">인계 · 인계점:</strong> 응급환자를 다음 이송·의료 팀에 넘기는 과정이 '인계'이며, 헬기가 착륙해 환자를 넘겨받는 거점 지점이 '인계점'입니다.
+            </p>
+            <p>
+              <strong class="text-amber-300">총 예상 시간 계산:</strong> (환자 이동+인계 준비)와 (헬기 출동 비행) 중 늦게 끝나는 쪽 + 병원 복귀 비행 시간
+            </p>
+            <p class="text-[11px] text-slate-400">
+              ※ 좌표 기반 직선/보정 시뮬레이션 수치이며, 실제 출동 시 기상·지형 장애물·선박 및 차량 여건에 따라 달라질 수 있습니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- 좌측 패널 -->
+      <section class="lg:col-span-5 flex flex-col gap-4">
+        <!-- 후보 도서 선택 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-bold text-white">후보 도서 선택</h2>
+            <span id="selectedIslandRankBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">#1 대늑도</span>
+          </div>
+          <label for="islandSelect" class="block text-xs text-slate-400 mb-1.5">전남 신규 인계점 TOP 20 도서</label>
+          <select id="islandSelect"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-sm px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          <div id="islandSpecGrid" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- 환자 위치 및 인계점 설정 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white">환자 위치 및 인계점 설정</h2>
+            <button id="btnResetPoint" type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">위치 초기화</button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
+            <div class="text-xs font-bold text-rose-200">지도를 클릭해 환자 발생 위치를 지정하세요</div>
+            <div id="originCoordText" class="text-[11px] text-rose-200/80 font-mono mt-0.5 break-all"></div>
+          </div>
+
+          <div>
+            <div class="text-[11px] text-slate-400 mb-1.5">빠른 위치 예시 선택</div>
+            <div id="originPresetButtons" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <div>
+            <label for="handoverSelect" class="block text-xs font-medium text-slate-300 mb-1.5">착륙 후보지(인계점) 선택</label>
+            <select id="handoverSelect"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs sm:text-sm px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+            <p id="handoverNoteText" class="mt-1.5 text-[11px] text-amber-300/90 leading-relaxed"></p>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-slate-300 mb-1.5">환자 → 인계점 이동수단</div>
+            <div id="transportButtons" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-medium">닥터헬기 순항속도</span>
+                <span id="heliSpeedVal" class="text-sky-300 font-bold">210 km/h</span>
+              </div>
+              <input id="heliSpeedRange" type="range" min="180" max="240" step="5" value="210" class="w-full accent-sky-500 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1"><span>180 km/h</span><span>210</span><span>240 km/h</span></div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-medium">인계 준비·탑승 시간</span>
+                <span id="prepTimeVal" class="text-emerald-300 font-bold">5 분</span>
+              </div>
+              <input id="prepTimeRange" type="range" min="2" max="15" step="1" value="5" class="w-full accent-emerald-500 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1"><span>2분</span><span>5분</span><span>15분</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ETA 안내 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Route &amp; ETA Summary</span>
+              <h2 class="text-base font-bold text-white mt-0.5">예상 이동 및 이송 시간</h2>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">총 예상 소요 시간</div>
+              <div id="totalEtaDisplay" class="text-xl sm:text-2xl font-extrabold text-amber-300">--분</div>
+            </div>
+          </div>
+
+          <div class="mt-3 space-y-2.5">
+            <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                <div>
+                  <div class="text-xs font-bold text-white">환자 발생 위치 → 인계점 이동</div>
+                  <div id="leg1Detail" class="text-[11px] text-slate-400 mt-0.5">거리 계산 중...</div>
+                </div>
+              </div>
+              <div id="leg1Eta" class="text-sm font-bold text-rose-300 shrink-0">--분</div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                <div>
+                  <div class="text-xs font-bold text-white">현장 인계 및 탑승 준비</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">착륙장 안전 확보 및 환자 인계</div>
+                </div>
+              </div>
+              <div id="leg2Eta" class="text-sm font-bold text-amber-300 shrink-0">5분</div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                <div>
+                  <div class="text-xs font-bold text-white">목포한국병원 거점 닥터헬기 비행 (편도)</div>
+                  <div id="leg3Detail" class="text-[11px] text-slate-400 mt-0.5">직선거리 계산 중...</div>
+                </div>
+              </div>
+              <div id="leg3Eta" class="text-sm font-bold text-sky-300 shrink-0">--분</div>
+            </div>
+          </div>
+
+          <div id="totalFormulaText" class="mt-3 text-[11px] text-slate-400 leading-relaxed"></div>
+
+          <div id="comparisonBox" class="mt-3 p-3 rounded-xl bg-emerald-950/35 border border-emerald-700/40 text-xs text-emerald-200 leading-relaxed">
+            비교 정보 계산 중...
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측 패널 -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <!-- 카카오맵 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg flex flex-col">
+          <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="font-bold text-white">카카오맵 시뮬레이션</span>
+              <span class="flex items-center gap-1 text-rose-300"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> 환자 위치</span>
+              <span class="flex items-center gap-1 text-emerald-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> 인계점 후보</span>
+              <span class="flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 섬 중심</span>
+              <span class="flex items-center gap-1 text-sky-300"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> 목포한국병원</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnToggleHeliLine" type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-200 border border-sky-500/40 transition">헬기 경로: 표시</button>
+              <button id="btnFocusIsland" type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">선택 섬 확대</button>
+              <button id="btnFocusOverview" type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">전남 광역 보기</button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[390px] sm:h-[450px] bg-slate-950">
+            <div id="kakaoMapContainer" class="w-full h-full"></div>
+
+            <div id="kakaoSetupOverlay" class="absolute inset-0 bg-slate-950/95 flex items-center justify-center p-5 text-center z-10">
+              <div class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-3">
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold flex items-center justify-center mx-auto text-sm">MAP</div>
+                <h3 class="text-base font-bold text-white">카카오맵 JavaScript 키를 입력하세요</h3>
+                <p id="kakaoStatusMessage" class="text-xs text-slate-300 leading-relaxed">
+                  실제 카카오맵 위에 환자 발생 위치(클릭), 섬 중심, 인계점 마커와 경로선을 표시하려면 Kakao Developers에서 발급한 <strong>JavaScript 키</strong>가 필요합니다.
+                </p>
+                <div class="text-left bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 space-y-1">
+                  <div>1. <strong class="text-slate-200">Kakao Developers</strong>(developers.kakao.com) 앱 생성 후 <strong>JavaScript 키</strong> 복사</div>
+                  <div>2. [내 애플리케이션] → [플랫폼] → [Web]에 현재 접속 주소(도메인/포트) 등록</div>
+                  <div>※ 키가 없어도 왼쪽 ETA 계산과 빠른 위치 예시는 그대로 사용할 수 있습니다.</div>
+                </div>
+                <div class="pt-1 flex flex-col sm:flex-row gap-2">
+                  <button id="btnOpenKeyFromOverlay" type="button"
+                    class="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">JavaScript 키 입력하기</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP 20 후보 도서 리스트 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white">TOP 20 후보 도서 목록 <span class="text-[11px] font-normal text-slate-400">(행을 클릭하면 선택)</span></h2>
+            <input id="islandSearchInput" type="search" placeholder="섬 이름·시군·순위 검색"
+              class="w-full sm:w-56 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          </div>
+          <div class="overflow-x-auto max-h-[420px] overflow-y-auto custom-scroll">
+            <table class="w-full text-xs whitespace-nowrap">
+              <thead class="bg-slate-950/90 text-slate-400 sticky top-0">
+                <tr>
+                  <th class="py-2.5 px-3 text-left font-semibold">순위</th>
+                  <th class="py-2.5 px-3 text-left font-semibold">시·군</th>
+                  <th class="py-2.5 px-3 text-left font-semibold">도서명</th>
+                  <th class="py-2.5 px-3 text-right font-semibold">인구</th>
+                  <th class="py-2.5 px-3 text-right font-semibold">고령화율</th>
+                  <th class="py-2.5 px-3 text-left font-semibold">여객선</th>
+                  <th class="py-2.5 px-3 text-right font-semibold">면적(km²)</th>
+                  <th class="py-2.5 px-3 text-right font-semibold">폐교</th>
+                  <th class="py-2.5 px-3 text-right font-semibold">종합점수</th>
+                </tr>
+              </thead>
+              <tbody id="top20TableBody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 카카오맵 JavaScript 키 입력 모달 -->
+  <div id="kakaoKeyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white">카카오맵 JavaScript 키 설정</h3>
+        <button id="btnCloseKeyModal" type="button" class="text-slate-400 hover:text-white text-xs px-2.5 py-1 rounded-lg bg-slate-800">닫기</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Kakao Developers 콘솔의 <strong>JavaScript 키</strong>를 입력하면 카카오맵이 로드됩니다. 입력한 키는 이 브라우저에만 저장됩니다.
+      </p>
+      <div>
+        <label for="kakaoKeyInput" class="block text-xs font-medium text-slate-300 mb-1.5">JavaScript 앱 키</label>
+        <input id="kakaoKeyInput" type="text" placeholder="예: 0123456789abcdef0123456789abcdef"
+          class="w-full rounded-xl bg-slate-950 border border-slate-700 text-sm text-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btnClearSavedKey" type="button"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">저장된 키 삭제</button>
+        <button id="btnSaveAndLoadKakao" type="button"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">저장 및 카카오맵 불러오기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 데이터 (2024.12.31 기준표 기반)
+    // =========================================================================
+    const MOKPO_HOSPITAL_BASE = { name: "목포한국병원 거점", lat: 34.8118, lng: 126.3922 };
+
+    const TOP_20_ISLANDS = [
+      { rank: 1, city: "여수시", name: "대늑도", lat: 34.86792785, lng: 127.62096330, pop: 61, elderly: 34.4, ferry: "미운항", berth: "보유", area: 0.0938, closedSchool: 0, score: 69.23 },
+      { rank: 2, city: "여수시", name: "대경도", lat: 34.70532279, lng: 127.72967210, pop: 527, elderly: 29.0, ferry: "운항", berth: "보유", area: 2.4031, closedSchool: 0, score: 69.11 },
+      { rank: 3, city: "여수시", name: "안도", lat: 34.48570249, lng: 127.81083250, pop: 318, elderly: 53.9, ferry: "운항", berth: "보유", area: 3.7581, closedSchool: 2, score: 68.87 },
+      { rank: 4, city: "여수시", name: "개도", lat: 34.56885856, lng: 127.66508330, pop: 595, elderly: 51.6, ferry: "운항", berth: "보유", area: 9.8994, closedSchool: 0, score: 68.82 },
+      { rank: 5, city: "여수시", name: "송도(율촌면)", lat: 34.88045793, lng: 127.62081810, pop: 201, elderly: 34.4, ferry: "운항", berth: "보유", area: 0.6310, closedSchool: 1, score: 67.79 },
+      { rank: 6, city: "여수시", name: "소늑도", lat: 34.86941551, lng: 127.61017730, pop: 43, elderly: 34.4, ferry: "미운항", berth: "보유", area: 0.0416, closedSchool: 0, score: 67.65 },
+      { rank: 7, city: "목포시", name: "율도", lat: 34.80373531, lng: 126.32423640, pop: 174, elderly: 43.8, ferry: "운항", berth: "보유", area: 2.5275, closedSchool: 1, score: 65.18 },
+      { rank: 8, city: "목포시", name: "달리도", lat: 34.77360356, lng: 126.31596420, pop: 213, elderly: 22.7, ferry: "운항", berth: "보유", area: 4.0129, closedSchool: 0, score: 64.52 },
+      { rank: 9, city: "여수시", name: "소경도", lat: 34.70705998, lng: 127.70642830, pop: 86, elderly: 29.0, ferry: "운항", berth: "보유", area: 0.4425, closedSchool: 0, score: 64.35 },
+      { rank: 10, city: "보성군", name: "지주도", lat: 34.78233287, lng: 127.42298410, pop: 20, elderly: 63.2, ferry: "미운항", berth: "보유", area: 0.4856, closedSchool: 0, score: 63.69 },
+      { rank: 11, city: "고흥군", name: "수락도", lat: 34.47840654, lng: 127.40230020, pop: 22, elderly: 67.1, ferry: "미운항", berth: "보유", area: 0.4675, closedSchool: 0, score: 63.46 },
+      { rank: 12, city: "여수시", name: "월호도", lat: 34.57326183, lng: 127.71799470, pop: 126, elderly: 47.8, ferry: "운항", berth: "보유", area: 1.5681, closedSchool: 1, score: 63.15 },
+      { rank: 13, city: "여수시", name: "대횡간도", lat: 34.57794564, lng: 127.75996400, pop: 100, elderly: 67.9, ferry: "운항", berth: "보유", area: 0.3764, closedSchool: 1, score: 62.87 },
+      { rank: 14, city: "여수시", name: "송도(돌산읍)", lat: 34.60912250, lng: 127.71488550, pop: 137, elderly: 52.1, ferry: "운항", berth: "보유", area: 0.9661, closedSchool: 0, score: 62.82 },
+      { rank: 15, city: "여수시", name: "사도", lat: 34.59079674, lng: 127.55526940, pop: 39, elderly: 65.7, ferry: "운항", berth: "보유", area: 0.1197, closedSchool: 0, score: 61.29 },
+      { rank: 16, city: "여수시", name: "제도", lat: 34.59249375, lng: 127.65772300, pop: 69, elderly: 68.1, ferry: "운항", berth: "보유", area: 1.1332, closedSchool: 0, score: 60.84 },
+      { rank: 17, city: "신안군", name: "우간도", lat: 34.90614128, lng: 126.34994400, pop: 28, elderly: 45.8, ferry: "미운항", berth: "보유", area: 0.7029, closedSchool: 0, score: 60.77 },
+      { rank: 18, city: "완도군", name: "넙도(고금면)", lat: 34.42795675, lng: 126.85458770, pop: 29, elderly: 50.3, ferry: "미운항", berth: "보유", area: 0.1435, closedSchool: 0, score: 60.10 },
+      { rank: 19, city: "여수시", name: "대두라도", lat: 34.56491612, lng: 127.73223180, pop: 131, elderly: 48.6, ferry: "운항", berth: "보유", area: 1.0626, closedSchool: 0, score: 59.95 },
+      { rank: 20, city: "신안군", name: "대둔도", lat: 34.72534850, lng: 125.45678070, pop: 277, elderly: 44.8, ferry: "운항", berth: "보유", area: 2.4648, closedSchool: 0, score: 59.64 }
+    ];
+
+    const TRANSPORT_MODES = [
+      { id: "walk", label: "도보 이동", speedKmh: 4, factor: 1.25 },
+      { id: "village_car", label: "경차·마을차량", speedKmh: 20, factor: 1.35 },
+      { id: "amb_boat", label: "구급차·선박 연계", speedKmh: 30, factor: 1.3 }
+    ];
+
+    const STORAGE_KEY_KAKAO = "jeollanam_dr_heli_kakao_js_key";
+
+    // =========================================================================
+    // 2. 상태 및 유틸리티
+    // =========================================================================
+    const state = {
+      selectedRank: 1,
+      origin: null,
+      handover: null,
+      transportId: "village_car",
+      heliSpeedKmh: 210,
+      prepTimeMin: 5,
+      mapViewMode: "island",
+      showHeliLine: true,
+      searchQuery: "",
+      kakaoKey: "",
+      kakaoReady: false,
+      kakaoMap: null,
+      kakaoOverlays: [],
+      needsRecenter: true   // 섬 변경/보기 버튼일 때만 지도 이동 (클릭할 때마다 튀지 않도록)
+    };
+
+    // 브라우저 저장소 접근 (사생활 보호 모드 등에서 오류가 나도 앱이 멈추지 않도록)
+    function storageGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function storageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) { /* 무시 */ }
+    }
+    function storageRemove(key) {
+      try { localStorage.removeItem(key); } catch (e) { /* 무시 */ }
+    }
+
+    function getActiveKakaoKey() {
+      const saved = storageGet(STORAGE_KEY_KAKAO);
+      if (saved && saved.trim()) return saved.trim();
+      if (KAKAO_APP_KEY && KAKAO_APP_KEY.trim()) return KAKAO_APP_KEY.trim();
+      return "";
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    /** 두 좌표 사이 대권(직선) 거리 (km) */
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /** 섬 면적에 비례한 시뮬레이션 반경 */
+    function getIslandOffsetDeg(island) {
+      const radiusKm = Math.max(0.25, Math.min(2.2, Math.sqrt(island.area / Math.PI) * 0.85));
+      const latDelta = radiusKm / 111;
+      const lngDelta = radiusKm / (111 * Math.cos((island.lat * Math.PI) / 180));
+      return { latDelta, lngDelta, radiusKm };
+    }
+
+    /** 착륙 후보지(인계점) 목록 */
+    function buildHandoverCandidates(island) {
+      const { latDelta, lngDelta } = getIslandOffsetDeg(island);
+      const list = [];
+      if (island.closedSchool > 0) {
+        list.push({
+          type: "school",
+          label: `폐교 운동장 후보지 (보유 폐교 ${island.closedSchool}개소 기준)`,
+          lat: island.lat + latDelta * 0.18,
+          lng: island.lng - lngDelta * 0.15,
+          note: "폐교 운동장은 평탄지와 개활 시야 확보가 유리하나, 매각/대부 활용 현황 및 진입로 장애물 확인이 필요합니다."
+        });
+      }
+      list.push({
+        type: "berth",
+        label: "접안시설(선착장·물양장) 인근 평탄지",
+        lat: island.lat - latDelta * 0.25,
+        lng: island.lng + lngDelta * 0.22,
+        note: "전 TOP 20 도서가 접안시설을 보유하고 있으며, 해상·선박 연계 및 선착장 배후 공지 활용 시 유리합니다."
+      });
+      list.push({
+        type: "village_open",
+        label: "마을 내 공터·공공 개활지 (가상 좌표)",
+        lat: island.lat + latDelta * 0.08,
+        lng: island.lng + lngDelta * 0.12,
+        note: "마을 회관·공동 공터·경작지 주변 평탄지를 가정한 시뮬레이션 좌표입니다. 실제 착륙 전 안전반경 검토가 필요합니다."
+      });
+      return list;
+    }
+
+    /** 가상 환자 발생지 프리셋 */
+    function buildOriginPresets(island) {
+      const { latDelta, lngDelta } = getIslandOffsetDeg(island);
+      return [
+        { id: "village_north", label: "북측 취락(마을)", lat: island.lat + latDelta * 0.45, lng: island.lng + lngDelta * 0.15 },
+        { id: "coast_west", label: "서측 해안·선착장", lat: island.lat - latDelta * 0.12, lng: island.lng - lngDelta * 0.48 },
+        { id: "inland_south", label: "남측 구릉·내륙", lat: island.lat - latDelta * 0.48, lng: island.lng - lngDelta * 0.1 }
+      ];
+    }
+
+    function getSelectedIsland() {
+      return TOP_20_ISLANDS.find((item) => item.rank === state.selectedRank) || TOP_20_ISLANDS[0];
+    }
+
+    // =========================================================================
+    // 3. 시뮬레이션 초기화 및 ETA 계산
+    // =========================================================================
+    function initIslandSimulation(rank) {
+      state.selectedRank = rank;
+      const island = getSelectedIsland();
+      const candidates = buildHandoverCandidates(island);
+      state.handover = candidates[0];
+      const presets = buildOriginPresets(island);
+      state.origin = { ...presets[0] };
+      state.needsRecenter = true;
+
+      renderIslandSelect();
+      renderHandoverSelect(candidates);
+      renderOriginPresets(presets);
+      updateSimulationAndMap();
+    }
+
+    function computeEta() {
+      const island = getSelectedIsland();
+      const mode = TRANSPORT_MODES.find((m) => m.id === state.transportId) || TRANSPORT_MODES[1];
+
+      // 1) 환자 → 인계점 (도로/지형 보정계수 적용)
+      const directToHandoverKm = haversineKm(state.origin.lat, state.origin.lng, state.handover.lat, state.handover.lng);
+      const adjustedToHandoverKm = Math.max(0.08, directToHandoverKm * mode.factor);
+      const leg1Minutes = Math.max(1, Math.round((adjustedToHandoverKm / mode.speedKmh) * 60));
+
+      // 2) 인계 준비
+      const leg2Minutes = state.prepTimeMin;
+
+      // 3) 목포한국병원 → 인계점 편도 비행 (+2분 이착륙 여유)
+      const heliDistKm = haversineKm(MOKPO_HOSPITAL_BASE.lat, MOKPO_HOSPITAL_BASE.lng, state.handover.lat, state.handover.lng);
+      const leg3Minutes = Math.max(2, Math.round((heliDistKm / state.heliSpeedKmh) * 60) + 2);
+
+      // 총: (지상 이동+준비) vs (헬기 도착) 중 늦은 시점 + 병원 복귀 비행
+      const groundAndPrepMin = leg1Minutes + leg2Minutes;
+      const meetMinutes = Math.max(groundAndPrepMin, leg3Minutes);
+      const totalMinutes = meetMinutes + leg3Minutes;
+
+      return { island, mode, directToHandoverKm, adjustedToHandoverKm, leg1Minutes, leg2Minutes, heliDistKm, leg3Minutes, groundAndPrepMin, meetMinutes, totalMinutes };
+    }
+
+    // =========================================================================
+    // 4. UI 렌더링
+    // =========================================================================
+    function renderIslandSelect() {
+      const select = document.getElementById("islandSelect");
+      select.innerHTML = TOP_20_ISLANDS.map(
+        (isl) => `<option value="${isl.rank}" ${isl.rank === state.selectedRank ? "selected" : ""}>#${isl.rank} ${isl.city} ${isl.name} (종합점수 ${isl.score.toFixed(2)}점)</option>`
+      ).join("");
+
+      const isl = getSelectedIsland();
+      document.getElementById("selectedIslandRankBadge").textContent = `#${isl.rank} ${isl.name}`;
+      document.getElementById("islandSpecGrid").innerHTML = `
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400">총인구 / 고령화율</div>
+          <div class="font-bold text-slate-100 mt-0.5">${isl.pop}명 · ${isl.elderly}%</div>
+        </div>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400">여객선 / 접안시설</div>
+          <div class="font-bold text-slate-100 mt-0.5">${isl.ferry} · ${isl.berth}</div>
+        </div>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400">면적 / 폐교 수</div>
+          <div class="font-bold text-slate-100 mt-0.5">${isl.area.toFixed(4)} km² · ${isl.closedSchool}개</div>
+        </div>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+          <div class="text-[10px] text-slate-400">시·군 / 종합점수</div>
+          <div class="font-bold text-sky-300 mt-0.5">${isl.city} · ${isl.score.toFixed(2)}</div>
+        </div>`;
+    }
+
+    function renderHandoverSelect(candidates) {
+      const select = document.getElementById("handoverSelect");
+      select.innerHTML = candidates
+        .map((c, idx) => `<option value="${idx}" ${state.handover && state.handover.type === c.type ? "selected" : ""}>${c.label}</option>`)
+        .join("");
+      document.getElementById("handoverNoteText").textContent = state.handover ? state.handover.note : "";
+    }
+
+    function renderOriginPresets(presets) {
+      const container = document.getElementById("originPresetButtons");
+      container.innerHTML = presets
+        .map((p) => {
+          const active = state.origin && state.origin.label === p.label;
+          return `<button type="button" data-origin-id="${p.id}"
+              class="origin-preset-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center ${
+                active ? "bg-rose-500/20 text-rose-200 border-rose-500/50" : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
+              }">${p.label}</button>`;
+        })
+        .join("");
+
+      container.querySelectorAll(".origin-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const found = presets.find((item) => item.id === btn.dataset.originId);
+          if (found) {
+            state.origin = { ...found };
+            renderOriginPresets(presets);
+            updateSimulationAndMap();
+          }
+        });
+      });
+    }
+
+    function renderTransportButtons() {
+      const container = document.getElementById("transportButtons");
+      container.innerHTML = TRANSPORT_MODES.map((mode) => {
+        const active = state.transportId === mode.id;
+        return `<button type="button" data-mode-id="${mode.id}"
+            class="transport-btn px-2 py-2 rounded-xl text-xs font-semibold border transition ${
+              active ? "bg-sky-500/20 text-sky-200 border-sky-500/50" : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
+            }">
+            <div>${mode.label}</div>
+            <div class="text-[10px] opacity-75 mt-0.5">${mode.speedKmh} km/h</div>
+          </button>`;
+      }).join("");
+
+      container.querySelectorAll(".transport-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.transportId = btn.dataset.modeId;
+          renderTransportButtons();
+          updateSimulationAndMap();
+        });
+      });
+    }
+
+    function renderEtaPanel(eta) {
+      document.getElementById("originCoordText").textContent =
+        `출발지(${state.origin.label}): ${state.origin.lat.toFixed(6)}, ${state.origin.lng.toFixed(6)}`;
+      document.getElementById("totalEtaDisplay").textContent = `약 ${eta.totalMinutes}분`;
+
+      document.getElementById("leg1Eta").textContent = `약 ${eta.leg1Minutes}분`;
+      document.getElementById("leg1Detail").textContent =
+        `${eta.mode.label}(${eta.mode.speedKmh} km/h) · 추정 이동거리 ${eta.adjustedToHandoverKm.toFixed(2)} km`;
+      document.getElementById("leg2Eta").textContent = `${eta.leg2Minutes}분`;
+      document.getElementById("leg3Eta").textContent = `약 ${eta.leg3Minutes}분`;
+      document.getElementById("leg3Detail").textContent =
+        `목포한국병원 → ${eta.island.name} 직선 약 ${eta.heliDistKm.toFixed(1)} km (${state.heliSpeedKmh} km/h, 이착륙 +2분)`;
+
+      const waitWho = eta.groundAndPrepMin >= eta.leg3Minutes ? "헬기가 환자를 기다림" : "환자가 헬기를 기다림";
+      document.getElementById("totalFormulaText").textContent =
+        `계산: max(환자 이동+준비 ${eta.groundAndPrepMin}분, 헬기 도착 ${eta.leg3Minutes}분) = ${eta.meetMinutes}분 (${waitWho}) + 병원 복귀 비행 ${eta.leg3Minutes}분 = ${eta.totalMinutes}분`;
+
+      const ferryText =
+        eta.island.ferry === "운항"
+          ? "여객선 운항 도서라도 대기·승선·육상 연계 시간을 감안하면 항공 이송이 시간 단축에 유리합니다."
+          : "정기여객선 미운항 도서로, 해상 선박 대기·기상 제약 시 인계점 확보가 골든타임 단축에 결정적입니다.";
+      document.getElementById("comparisonBox").innerHTML =
+        `<strong class="text-emerald-300">이송 여건 안내 (${escapeHtml(eta.island.name)}):</strong> ${ferryText}`;
+    }
+
+    function renderTop20Table() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = TOP_20_ISLANDS.filter(
+        (item) => !q || item.name.toLowerCase().includes(q) || item.city.toLowerCase().includes(q) || String(item.rank) === q.replace("#", "")
+      );
+
+      const tbody = document.getElementById("top20TableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">검색 결과가 없습니다.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filtered
+        .map((isl) => {
+          const sel = isl.rank === state.selectedRank;
+          return `<tr data-rank="${isl.rank}" class="cursor-pointer transition ${sel ? "bg-sky-500/15 text-white" : "hover:bg-slate-800/60 text-slate-300"}">
+              <td class="py-2.5 px-3 font-bold ${sel ? "text-sky-300" : "text-slate-200"}">#${isl.rank}</td>
+              <td class="py-2.5 px-3">${isl.city}</td>
+              <td class="py-2.5 px-3 font-semibold text-white">${isl.name}</td>
+              <td class="py-2.5 px-3 text-right">${isl.pop}명</td>
+              <td class="py-2.5 px-3 text-right">${isl.elderly.toFixed(1)}%</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] ${
+                isl.ferry === "운항" ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+              }">${isl.ferry}</span></td>
+              <td class="py-2.5 px-3 text-right font-mono">${isl.area.toFixed(4)}</td>
+              <td class="py-2.5 px-3 text-right">${isl.closedSchool}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-amber-300">${isl.score.toFixed(2)}</td>
+            </tr>`;
+        })
+        .join("");
+
+      tbody.querySelectorAll("tr[data-rank]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          state.mapViewMode = "island";
+          initIslandSimulation(Number(tr.dataset.rank));
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. 카카오맵 연동
+    // =========================================================================
+    function setKakaoOverlayMessage(msg, showOverlay = true) {
+      const overlay = document.getElementById("kakaoSetupOverlay");
+      const msgEl = document.getElementById("kakaoStatusMessage");
+      if (msgEl && msg) msgEl.innerHTML = msg;
+      if (overlay) overlay.classList.toggle("hidden", !showOverlay);
+    }
+
+    function updateKakaoKeyButtonLabel() {
+      const btnLabel = document.getElementById("kakaoKeyBtnLabel");
+      if (btnLabel) btnLabel.textContent = state.kakaoKey ? "카카오맵 키 변경" : "카카오맵 키 설정";
+    }
+
+    function clearKakaoOverlays() {
+      state.kakaoOverlays.forEach((obj) => {
+        if (obj && typeof obj.setMap === "function") obj.setMap(null);
+      });
+      state.kakaoOverlays = [];
+    }
+
+    function createBadgeOverlay(maps, position, title, bgColor, textColor = "#0f172a") {
+      const content = document.createElement("div");
+      content.style.cssText = [
+        `background:${bgColor}`, `color:${textColor}`, "font-size:11px", "font-weight:700",
+        "padding:4px 8px", "border-radius:9999px", "border:2px solid #0f172a",
+        "box-shadow:0 4px 12px rgba(0,0,0,0.45)", "white-space:nowrap", "pointer-events:none",
+        "margin-bottom:38px"
+      ].join(";");
+      content.textContent = title;
+      return new maps.CustomOverlay({ position, content, yAnchor: 1 });
+    }
+
+    function syncKakaoMap(eta) {
+      if (!state.kakaoReady || !state.kakaoMap || !window.kakao || !window.kakao.maps) return;
+      const maps = window.kakao.maps;
+      const map = state.kakaoMap;
+      clearKakaoOverlays();
+
+      const isl = eta.island;
+      const islandLL = new maps.LatLng(isl.lat, isl.lng);
+      const originLL = new maps.LatLng(state.origin.lat, state.origin.lng);
+      const handoverLL = new maps.LatLng(state.handover.lat, state.handover.lng);
+      const baseLL = new maps.LatLng(MOKPO_HOSPITAL_BASE.lat, MOKPO_HOSPITAL_BASE.lng);
+
+      const add = (obj) => { obj.setMap(map); state.kakaoOverlays.push(obj); };
+
+      add(new maps.Marker({ position: islandLL }));
+      add(createBadgeOverlay(maps, islandLL, `섬 중심: ${isl.name}`, "#fbbf24"));
+
+      add(new maps.Marker({ position: handoverLL }));
+      add(createBadgeOverlay(maps, handoverLL, "인계점 후보", "#34d399"));
+
+      add(new maps.Marker({ position: originLL }));
+      add(createBadgeOverlay(maps, originLL, `환자 위치 (약 ${eta.leg1Minutes}분)`, "#fb7185"));
+
+      add(new maps.Polyline({ path: [originLL, handoverLL], strokeWeight: 4, strokeColor: "#fb7185", strokeOpacity: 0.95, strokeStyle: "solid" }));
+
+      if (state.showHeliLine) {
+        add(new maps.Marker({ position: baseLL }));
+        add(createBadgeOverlay(maps, baseLL, `목포한국병원 (약 ${eta.leg3Minutes}분)`, "#38bdf8"));
+        add(new maps.Polyline({ path: [baseLL, handoverLL], strokeWeight: 3, strokeColor: "#38bdf8", strokeOpacity: 0.85, strokeStyle: "shortdash" }));
+      }
+
+      if (state.needsRecenter) {
+        if (state.mapViewMode === "overview") {
+          const bounds = new maps.LatLngBounds();
+          [baseLL, islandLL, originLL, handoverLL].forEach((ll) => bounds.extend(ll));
+          map.setBounds(bounds);
+        } else {
+          map.setLevel(4);
+          map.setCenter(islandLL);
+        }
+        state.needsRecenter = false;
+      }
+    }
+
+    function loadKakaoMapSdk(key) {
+      updateKakaoKeyButtonLabel();
+
+      if (!key || !key.trim()) {
+        state.kakaoReady = false;
+        setKakaoOverlayMessage(
+          "실제 카카오맵 위에 환자 발생 위치(클릭), 섬 중심, 인계점 마커와 경로선을 표시하려면 Kakao Developers에서 발급한 <strong>JavaScript 키</strong>가 필요합니다.",
+          true
+        );
+        return;
+      }
+
+      // SDK가 이미 로드돼 있으면 키를 바꿀 수 없으므로 새로고침
+      if (window.kakao && window.kakao.maps && state.kakaoReady) {
+        location.reload();
+        return;
+      }
+
+      setKakaoOverlayMessage("카카오맵 SDK를 불러오는 중입니다...", true);
+
+      const existingScript = document.getElementById("kakao-maps-sdk-script");
+      if (existingScript) existingScript.remove();
+      state.kakaoReady = false;
+      state.kakaoMap = null;
+      clearKakaoOverlays();
+
+      const script = document.createElement("script");
+      script.id = "kakao-maps-sdk-script";
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key.trim())}&autoload=false`;
+      script.async = true;
+
+      script.onload = () => {
+        if (!window.kakao || !window.kakao.maps) {
+          setKakaoOverlayMessage("카카오맵 객체를 찾지 못했습니다. 앱 키와 도메인 등록 상태를 확인해 주세요.", true);
+          return;
+        }
+        window.kakao.maps.load(() => {
+          try {
+            const container = document.getElementById("kakaoMapContainer");
+            const isl = getSelectedIsland();
+            state.kakaoMap = new window.kakao.maps.Map(container, {
+              center: new window.kakao.maps.LatLng(isl.lat, isl.lng),
+              level: 4
+            });
+            state.kakaoMap.addControl(new window.kakao.maps.ZoomControl(), window.kakao.maps.ControlPosition.RIGHT);
+            state.kakaoMap.addControl(new window.kakao.maps.MapTypeControl(), window.kakao.maps.ControlPosition.TOPRIGHT);
+
+            window.kakao.maps.event.addListener(state.kakaoMap, "click", (mouseEvent) => {
+              const latlng = mouseEvent.latLng;
+              state.origin = { lat: latlng.getLat(), lng: latlng.getLng(), label: "지도 클릭 위치" };
+              renderOriginPresets(buildOriginPresets(getSelectedIsland()));
+              updateSimulationAndMap();
+            });
+
+            state.kakaoReady = true;
+            state.needsRecenter = true;
+            setKakaoOverlayMessage("", false);
+            state.kakaoMap.relayout();
+            updateSimulationAndMap();
+          } catch (err) {
+            setKakaoOverlayMessage("카카오맵 초기화 중 오류가 발생했습니다. 키와 도메인 설정을 확인해 주세요.", true);
+          }
+        });
+      };
+
+      script.onerror = () => {
+        setKakaoOverlayMessage(
+          "카카오맵 스크립트 로드에 실패했습니다. <strong>JavaScript 키</strong>가 올바른지와 Kakao Developers 플랫폼 Web 도메인 등록 여부를 확인해 주세요.",
+          true
+        );
+      };
+
+      document.head.appendChild(script);
+    }
+
+    // =========================================================================
+    // 6. 통합 업데이트 및 이벤트
+    // =========================================================================
+    function updateSimulationAndMap() {
+      const eta = computeEta();
+      renderEtaPanel(eta);
+      renderTop20Table();
+      syncKakaoMap(eta);
+    }
+
+    function openKakaoKeyModal() {
+      const modal = document.getElementById("kakaoKeyModal");
+      const input = document.getElementById("kakaoKeyInput");
+      input.value = state.kakaoKey || "";
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      input.focus();
+    }
+
+    function closeKakaoKeyModal() {
+      const modal = document.getElementById("kakaoKeyModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function bindEvents() {
+      document.getElementById("islandSelect").addEventListener("change", (e) => {
+        state.mapViewMode = "island";
+        initIslandSimulation(Number(e.target.value));
+      });
+
+      document.getElementById("handoverSelect").addEventListener("change", (e) => {
+        const candidates = buildHandoverCandidates(getSelectedIsland());
+        state.handover = candidates[Number(e.target.value)] || candidates[0];
+        document.getElementById("handoverNoteText").textContent = state.handover.note;
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("heliSpeedRange").addEventListener("input", (e) => {
+        state.heliSpeedKmh = Number(e.target.value);
+        document.getElementById("heliSpeedVal").textContent = `${state.heliSpeedKmh} km/h`;
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("prepTimeRange").addEventListener("input", (e) => {
+        state.prepTimeMin = Number(e.target.value);
+        document.getElementById("prepTimeVal").textContent = `${state.prepTimeMin} 분`;
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("btnResetPoint").addEventListener("click", () => {
+        const presets = buildOriginPresets(getSelectedIsland());
+        state.origin = { ...presets[0] };
+        renderOriginPresets(presets);
+        updateSimulationAndMap();
+      });
+
+      const btnHeliLine = document.getElementById("btnToggleHeliLine");
+      btnHeliLine.addEventListener("click", () => {
+        state.showHeliLine = !state.showHeliLine;
+        btnHeliLine.textContent = state.showHeliLine ? "헬기 경로: 표시" : "헬기 경로: 숨김";
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("btnFocusIsland").addEventListener("click", () => {
+        state.mapViewMode = "island";
+        state.needsRecenter = true;
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("btnFocusOverview").addEventListener("click", () => {
+        state.mapViewMode = "overview";
+        state.needsRecenter = true;
+        updateSimulationAndMap();
+      });
+
+      document.getElementById("islandSearchInput").addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        renderTop20Table();
+      });
+
+      // (i) 정보 팝오버
+      const infoBtn = document.getElementById("btnInfoToggle");
+      const infoPopover = document.getElementById("infoPopover");
+      const closeInfo = () => { infoPopover.classList.add("hidden"); infoBtn.setAttribute("aria-expanded", "false"); };
+      document.getElementById("btnCloseInfoPopover").addEventListener("click", closeInfo);
+      infoBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isHidden = infoPopover.classList.contains("hidden");
+        infoPopover.classList.toggle("hidden", !isHidden);
+        infoBtn.setAttribute("aria-expanded", String(isHidden));
+      });
+      document.addEventListener("click", (e) => {
+        if (!infoPopover.contains(e.target) && !infoBtn.contains(e.target)) closeInfo();
+      });
+
+      // 카카오맵 키 모달
+      document.getElementById("btnKakaoKeyModal").addEventListener("click", openKakaoKeyModal);
+      document.getElementById("btnOpenKeyFromOverlay").addEventListener("click", openKakaoKeyModal);
+      document.getElementById("btnCloseKeyModal").addEventListener("click", closeKakaoKeyModal);
+      document.getElementById("kakaoKeyModal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeKakaoKeyModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeKakaoKeyModal(); closeInfo(); }
+      });
+      document.getElementById("kakaoKeyInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") document.getElementById("btnSaveAndLoadKakao").click();
+      });
+
+      document.getElementById("btnSaveAndLoadKakao").addEventListener("click", () => {
+        const val = document.getElementById("kakaoKeyInput").value.trim();
+        if (val) storageSet(STORAGE_KEY_KAKAO, val);
+        else storageRemove(STORAGE_KEY_KAKAO);
+        state.kakaoKey = val || (KAKAO_APP_KEY ? KAKAO_APP_KEY.trim() : "");
+        closeKakaoKeyModal();
+        loadKakaoMapSdk(state.kakaoKey);
+      });
+
+      document.getElementById("btnClearSavedKey").addEventListener("click", () => {
+        storageRemove(STORAGE_KEY_KAKAO);
+        document.getElementById("kakaoKeyInput").value = "";
+        state.kakaoKey = KAKAO_APP_KEY ? KAKAO_APP_KEY.trim() : "";
+        closeKakaoKeyModal();
+        if (state.kakaoReady) location.reload();
+        else loadKakaoMapSdk(state.kakaoKey);
+      });
+    }
+
+    // 앱 시작
+    state.kakaoKey = getActiveKakaoKey();
+    renderTransportButtons();
+    bindEvents();
+    initIslandSimulation(1);
+    loadKakaoMapSdk(state.kakaoKey);
+  </script>
+</body>
+</html>
