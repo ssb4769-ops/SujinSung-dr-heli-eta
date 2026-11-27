@@ -537,40 +537,68 @@
       return { latDelta, lngDelta, radiusKm };
     }
 
+    /**
+     * 섬별 착륙 후보지(인계점) — 「TOP 20 착륙 후보지(미시 입지) 분석」 문서의 1순위 후보지 기준
+     * 좌표: 문서의 도로명주소·시설명을 카카오 지도에서 검색하고, 선착장은 위성사진(스카이뷰)으로 평탄지 위치를 확인함
+     * src: "주소" = 도로명주소 검색, "지도 검색" = 카카오 장소 검색, "위성 확인" = 위성사진 판독
+     */
+    const HANDOVER_POINTS = {
+      1: [{ type: "berth", label: "대늑도 선착장(물양장) 배후 평탄지", lat: 34.86752, lng: 127.61950, src: "위성 확인",
+            note: "면적이 매우 좁아 선착장 인접 평지 및 전선·방파제 장애물 반경 확인 필요. 인접 소늑도와 공동 인계점 연계 병행 검토." }],
+      2: [{ type: "berth", label: "① 대경도 경도선착장 주변 공터", lat: 34.721897, lng: 127.722619, src: "지도 검색",
+            note: "연륙교 개통 시 육상 구급차 직접 접근 가능 → 개통 전 한시적·긴급 인계점 운영 및 개통 후 역할 조정 검토." },
+          { type: "resort", label: "② 여수경도골프&리조트 내 개활지(주차장·잔디광장)", lat: 34.707884, lng: 127.730333, src: "지도 검색",
+            note: "리조트 클럽하우스 주변 주차장·잔디광장 등 개활지. 사유지이므로 운영사 협의 필요." }],
+      3: [{ type: "school", label: "① 구 여남중 안도분교장 운동장 (여수시 남면 안도해변길 81)", lat: 34.484961, lng: 127.805708, src: "주소",
+            note: "2020년 폐교·대부 활용. 캠핑·대부 시설물 설치 여부 및 전선 장애물 확인. 금오도 기존 인계점과의 이송 시간 비교 병행. (② 구 여안초는 지도 검색으로 위치가 확인되지 않아 제외)" }],
+      4: [{ type: "berth", label: "① 개도 화산항(선착장) 인근 물양장 공터", lat: 34.58290, lng: 127.66680, src: "지도 검색·위성 확인",
+            note: "취락이 여러 마을로 분산 → 보건진료소·마을차량 접근성이 좋은 평지 선정." },
+          { type: "public", label: "② 개도출장소 및 개도간척지 평탄 개활지 (화정면 개도화산2길 4)", lat: 34.571096, lng: 127.661838, src: "주소",
+            note: "화정면 개도출장소 및 화산마을 앞 개도간척지(농어촌관광휴양단지 조성 구역) 평탄 부지." }],
+      5: [{ type: "school", label: "구 율촌초 송도분교장 부지 (율촌면 율촌송도길 일원)", lat: 34.879208, lng: 127.612237, src: "지도 검색",
+            note: "2001년 폐교 이후 수목 우거짐·건물 노후화 및 주변 산단 공사 간섭 여부 위성 확인 필요. (② 송도 선착장은 지도에서 위치가 확인되지 않아 제외)" }],
+      6: [{ type: "berth", label: "소늑도 선착장 인근 평탄지", lat: 34.8697, lng: 127.61054, src: "위성 확인",
+            note: "섬 전체 면적이 극히 좁아 로터 하강풍 안전반경 확보가 어려울 수 있음 → 위성 측량 필수. 대늑도 인계점 공동 활용 검토." }],
+      7: [{ type: "school", label: "구 목포유달초 율도분교장 운동장 (목포시 율도길 88)", lat: 34.803268, lng: 126.322652, src: "주소",
+            note: "교육청이 정기 제초·전지 관리를 유지해 운동장 상태 양호 가능성 높음. 마을·선착장과의 이격 거리(도로폭) 확인 필요." }],
+      8: [{ type: "berth", label: "① 달리도 선착장(달리도항) 배후 물양장 광장", lat: 34.777190, lng: 126.328228, src: "지도 검색",
+            note: "서고동저 지형 → 서쪽 산지(천재산·금성산) 기류를 피한 동쪽 해안 평지가 유리." },
+          { type: "school", label: "② 달리분교장 운동장 (목포시 달리길157번길 35, 2024년 휴교)", lat: 34.774874, lng: 126.314250, src: "주소",
+            note: "기초표상 폐교 0이나 휴교 상태인 달리분교장 부지 추가 활용 검토 가능." }],
+      9: [{ type: "berth", label: "소경도 북쪽 선착장(소경도항) 인근 공터", lat: 34.70979, lng: 127.70708, src: "지도 검색·위성 확인",
+            note: "취락이 북쪽 선착장에 모여 있어 환자 이송 동선이 짧음. 대경도와 초근접해 권역 연계 검토 가능." }],
+      10: [{ type: "berth", label: "지주도 선착장 및 방파제 인접 평탄지(물양장)", lat: 34.7820, lng: 127.4172, src: "위성 확인",
+            note: "여객선 미운항·고령화율 63.2%의 교통 사각지대 → 선착장 인접 평지 확보 여부가 핵심." }],
+      11: [{ type: "berth", label: "수락도 북쪽 해안 선착장 인근 공터", lat: 34.4813, lng: 127.4041, src: "위성 확인",
+            note: "주민 거주지가 북쪽 해안에 밀집 → 해당 선착장 배후 평탄지가 유일한 현실적 후보지." }],
+      12: [{ type: "school", label: "구 화태초 월호분교장 운동장 (화정면 월호큰길 54)", lat: 34.574263, lng: 127.722858, src: "주소",
+            note: "분교 부지가 마을을 내려다보는 개활지에 위치하며 보건진료소와 인접해 응급 인계 거점으로 적합." }],
+      13: [{ type: "school", label: "구 화태초 여동(횡간)분교장 부지 (남면 횡간해안길 94-8)", lat: 34.580130, lng: 127.760006, src: "주소",
+            note: "선착장·보건진료소와 도보 인접 거리이나, 매각된 폐교이므로 사유지 활용 협의 가능 여부 필수 확인." }],
+      14: [{ type: "berth", label: "송도 남쪽 선착장·방파제 배후 공터", lat: 34.60497, lng: 127.71018, src: "지도 검색·위성 확인",
+            note: "돌산도 육지와 0.3km로 가깝지만 도선 의존 도서 → 남쪽 선착장 인근 개활지 우선 검토." }],
+      15: [{ type: "berth", label: "사도 선착장 배후 광장(마을 입구 공터)", lat: 34.593589, lng: 127.555466, src: "지도 검색",
+            note: "문화재 보호구역(화석산지) 및 조수간만에 잠기는 사주 구간은 착륙 불가 → 선착장 인근 포장 부지 한정." }],
+      16: [{ type: "berth", label: "제도 선착장 물양장 및 마을회관 앞 공터", lat: 34.59585, lng: 127.65490, src: "지도 검색·위성 확인",
+            note: "고령화율 68.1%로 TOP 20 중 최고 수준 → 구급 이송 거리를 최소화할 수 있는 선착장·취락 인접 평지 필요." }],
+      17: [{ type: "berth", label: "우간도 선착장 배후 공터 (나룻가선착장 도선 접안)", lat: 34.9059, lng: 126.3440, src: "위성 확인",
+            note: "행정도선 외 정기 여객선이 없어 야간·기상 악화 시 고립 위험이 큼. 선착장 인접 평지 위성 확인." }],
+      18: [{ type: "berth", label: "넙도(고금면) 선착장 인근 평탄지", lat: 34.4277, lng: 126.8563, src: "위성 확인",
+            note: "면적 0.14km²의 소규모 도서로 선착장 물양장 외 대안이 적음. 고금도 본섬 인계점과의 거리 비교 필요." }],
+      19: [{ type: "berth", label: "대두마을 포구(대두라도항) 물양장 공터", lat: 34.56491, lng: 127.73615, src: "지도 검색·위성 확인",
+            note: "주택가가 구릉 경사면에 밀집해 경사지 착륙이 어려움 → 해안 포구 매립지·선착장 평지가 최적." }],
+      20: [{ type: "berth", label: "대둔도 주요 선착장(수리항) 배후 광장", lat: 34.7308, lng: 125.4634, src: "위성 확인",
+            note: "목포 거점병원 기준 원거리 서남권 도서, 인구 277명 → 즉시 착륙 가능한 포장 광장 확보가 중요." }]
+    };
+
     /** 착륙 후보지(인계점) 목록 */
     function buildHandoverCandidates(island) {
-      const { latDelta, lngDelta } = getIslandOffsetDeg(island);
-      const list = [];
-      if (island.closedSchool > 0) {
-        list.push({
-          type: "school",
-          label: `폐교 운동장 후보지 (보유 폐교 ${island.closedSchool}개소 기준)`,
-          lat: island.lat + latDelta * 0.18,
-          lng: island.lng - lngDelta * 0.15,
-          note: "폐교 운동장은 평탄지와 개활 시야 확보가 유리하나, 매각/대부 활용 현황 및 진입로 장애물 확인이 필요합니다."
-        });
-      }
-      list.push({
-        type: "berth",
-        label: "접안시설(선착장·물양장) 인근 평탄지",
-        lat: island.lat - latDelta * 0.25,
-        lng: island.lng + lngDelta * 0.22,
-        note: "전 TOP 20 도서가 접안시설을 보유하고 있으며, 해상·선박 연계 및 선착장 배후 공지 활용 시 유리합니다."
-      });
-      list.push({
-        type: "village_open",
-        label: "마을 내 공터·공공 개활지 (가상 좌표)",
-        lat: island.lat + latDelta * 0.08,
-        lng: island.lng + lngDelta * 0.12,
-        note: "마을 회관·공동 공터·경작지 주변 평탄지를 가정한 시뮬레이션 좌표입니다. 실제 착륙 전 안전반경 검토가 필요합니다."
-      });
-      return list;
+      return (HANDOVER_POINTS[island.rank] || []).map((c) => ({ ...c, note: `${c.note} (좌표 근거: ${c.src})` }));
     }
 
     /** 기본 환자 위치 (섬 북측 마을 부근 가상 좌표) */
     function getDefaultOrigin(island) {
-      const { latDelta, lngDelta } = getIslandOffsetDeg(island);
-      return { label: "기본 위치", lat: island.lat + latDelta * 0.45, lng: island.lng + lngDelta * 0.15 };
+      return { label: "기본 위치(섬 대표 좌표)", lat: island.lat, lng: island.lng };
     }
 
     function getSelectedIsland() {
@@ -803,7 +831,7 @@
       add(createBadgeOverlay(maps, islandLL, `섬 중심: ${isl.name}`, "#fbbf24"));
 
       add(new maps.Marker({ position: handoverLL }));
-      add(createBadgeOverlay(maps, handoverLL, "인계점 후보", "#34d399"));
+      add(createBadgeOverlay(maps, handoverLL, `인계점: ${state.handover.label.replace(/^[①②]\s*/, "").split(" (")[0]}`, "#34d399"));
 
       add(new maps.Marker({ position: originLL }));
       add(createBadgeOverlay(maps, originLL, `환자 위치 (약 ${eta.leg1Minutes}분)`, "#fb7185"));
@@ -822,8 +850,10 @@
           [baseLL, islandLL, originLL, handoverLL].forEach((ll) => bounds.extend(ll));
           map.setBounds(bounds);
         } else {
-          map.setLevel(4);
-          map.setCenter(islandLL);
+          const bounds = new maps.LatLngBounds();
+          [islandLL, originLL, handoverLL].forEach((ll) => bounds.extend(ll));
+          map.setBounds(bounds, 60, 60, 60, 60);
+          if (map.getLevel() < 3) map.setLevel(3);
         }
         state.needsRecenter = false;
       }
