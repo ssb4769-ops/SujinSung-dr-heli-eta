@@ -111,11 +111,6 @@
           </div>
 
           <div>
-            <div class="text-[11px] text-slate-400 mb-1.5">빠른 위치 예시 선택</div>
-            <div id="originPresetButtons" class="grid grid-cols-3 gap-2"></div>
-          </div>
-
-          <div>
             <label for="handoverSelect" class="block text-xs font-medium text-slate-300 mb-1.5">착륙 후보지(인계점) 선택</label>
             <select id="handoverSelect"
               class="w-full rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs sm:text-sm px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
@@ -124,7 +119,7 @@
 
           <div>
             <div class="text-xs font-medium text-slate-300 mb-1.5">환자 → 인계점 이동수단</div>
-            <div id="transportButtons" class="grid grid-cols-3 gap-2"></div>
+            <div id="transportButtons" class="grid grid-cols-2 gap-2"></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -238,7 +233,7 @@
                 <div class="text-left bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 space-y-1">
                   <div>1. <strong class="text-slate-200">Kakao Developers</strong>(developers.kakao.com) 앱 생성 후 <strong>JavaScript 키</strong> 복사</div>
                   <div>2. [내 애플리케이션] → [플랫폼] → [Web]에 현재 접속 주소(도메인/포트) 등록</div>
-                  <div>※ 키가 없어도 왼쪽 ETA 계산과 빠른 위치 예시는 그대로 사용할 수 있습니다.</div>
+                  <div>※ 지도가 없어도 왼쪽 ETA 계산은 그대로 사용할 수 있습니다.</div>
                 </div>
                 <div class="pt-1 flex flex-col sm:flex-row gap-2">
                   <button id="btnOpenKeyFromOverlay" type="button"
@@ -334,8 +329,7 @@
 
     const TRANSPORT_MODES = [
       { id: "walk", label: "도보 이동", speedKmh: 4, factor: 1.25 },
-      { id: "village_car", label: "경차·마을차량", speedKmh: 20, factor: 1.35 },
-      { id: "amb_boat", label: "구급차·선박 연계", speedKmh: 30, factor: 1.3 }
+      { id: "village_car", label: "경차·마을차량", speedKmh: 20, factor: 1.35 }
     ];
 
     const STORAGE_KEY_KAKAO = "jeollanam_dr_heli_kakao_js_key";
@@ -432,14 +426,10 @@
       return list;
     }
 
-    /** 가상 환자 발생지 프리셋 */
-    function buildOriginPresets(island) {
+    /** 기본 환자 위치 (섬 북측 마을 부근 가상 좌표) */
+    function getDefaultOrigin(island) {
       const { latDelta, lngDelta } = getIslandOffsetDeg(island);
-      return [
-        { id: "village_north", label: "북측 취락(마을)", lat: island.lat + latDelta * 0.45, lng: island.lng + lngDelta * 0.15 },
-        { id: "coast_west", label: "서측 해안·선착장", lat: island.lat - latDelta * 0.12, lng: island.lng - lngDelta * 0.48 },
-        { id: "inland_south", label: "남측 구릉·내륙", lat: island.lat - latDelta * 0.48, lng: island.lng - lngDelta * 0.1 }
-      ];
+      return { label: "기본 위치", lat: island.lat + latDelta * 0.45, lng: island.lng + lngDelta * 0.15 };
     }
 
     function getSelectedIsland() {
@@ -454,13 +444,11 @@
       const island = getSelectedIsland();
       const candidates = buildHandoverCandidates(island);
       state.handover = candidates[0];
-      const presets = buildOriginPresets(island);
-      state.origin = { ...presets[0] };
+      state.origin = getDefaultOrigin(island);
       state.needsRecenter = true;
 
       renderIslandSelect();
       renderHandoverSelect(candidates);
-      renderOriginPresets(presets);
       updateSimulationAndMap();
     }
 
@@ -524,30 +512,6 @@
         .map((c, idx) => `<option value="${idx}" ${state.handover && state.handover.type === c.type ? "selected" : ""}>${c.label}</option>`)
         .join("");
       document.getElementById("handoverNoteText").textContent = state.handover ? state.handover.note : "";
-    }
-
-    function renderOriginPresets(presets) {
-      const container = document.getElementById("originPresetButtons");
-      container.innerHTML = presets
-        .map((p) => {
-          const active = state.origin && state.origin.label === p.label;
-          return `<button type="button" data-origin-id="${p.id}"
-              class="origin-preset-btn px-2.5 py-2 rounded-xl text-xs font-semibold border transition text-center ${
-                active ? "bg-rose-500/20 text-rose-200 border-rose-500/50" : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"
-              }">${p.label}</button>`;
-        })
-        .join("");
-
-      container.querySelectorAll(".origin-preset-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const found = presets.find((item) => item.id === btn.dataset.originId);
-          if (found) {
-            state.origin = { ...found };
-            renderOriginPresets(presets);
-            updateSimulationAndMap();
-          }
-        });
-      });
     }
 
     function renderTransportButtons() {
@@ -763,7 +727,6 @@
             window.kakao.maps.event.addListener(state.kakaoMap, "click", (mouseEvent) => {
               const latlng = mouseEvent.latLng;
               state.origin = { lat: latlng.getLat(), lng: latlng.getLng(), label: "지도 클릭 위치" };
-              renderOriginPresets(buildOriginPresets(getSelectedIsland()));
               updateSimulationAndMap();
             });
 
@@ -839,9 +802,7 @@
       });
 
       document.getElementById("btnResetPoint").addEventListener("click", () => {
-        const presets = buildOriginPresets(getSelectedIsland());
-        state.origin = { ...presets[0] };
-        renderOriginPresets(presets);
+        state.origin = getDefaultOrigin(getSelectedIsland());
         updateSimulationAndMap();
       });
 
