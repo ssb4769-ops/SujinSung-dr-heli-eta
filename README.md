@@ -2,11 +2,12 @@
 
 전남 TOP 20 후보 도서에서 가상 환자 위치 → 인계점 이동 시간과 목포한국병원 거점 닥터헬기 이송 시간을 시뮬레이션하는 웹페이지입니다.
 
-- 바로 보기: https://ssb4769-ops.github.io/dr-heli-eta/
-- 파일: `index.html` 하나로 동작합니다.
+- 바로 보기: https://ssb4769-ops.github.io/SujinSung-dr-heli-eta/
+- 파일: `index.html`(화면), `app.js`(동작), `styles.css`(디자인)
+- 외부 스크립트는 카카오맵 SDK만 사용하며, 페이지에 보안 정책(CSP)을 넣어 허락된 곳의 스크립트·데이터만 불러옵니다.
 
 ## 카카오맵 키
-`index.html` 위쪽의 `KAKAO_APP_KEY`에 카카오 JavaScript 키를 넣으면 방문자가 키를 입력하지 않아도 지도가 뜹니다.
+`app.js` 맨 위의 `KAKAO_APP_KEY`에 카카오 JavaScript 키를 넣으면 방문자가 키를 입력하지 않아도 지도가 뜹니다.
 카카오 콘솔 → [플랫폼] → [Web]에 `https://ssb4769-ops.github.io`를 등록해야 합니다.
 
 ※ 좌표 기반 직선/보정 시뮬레이션 수치이며 실제 출동 시간과 다를 수 있습니다.
