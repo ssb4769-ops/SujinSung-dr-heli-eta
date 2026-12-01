@@ -390,7 +390,7 @@ function computeEtaForDest(island, origin, handover, wind, dest) {
 function renderIslandSelect() {
   const select = document.getElementById("islandSelect");
   select.innerHTML = TOP_20_ISLANDS.map(
-    (isl) => `<option value="${isl.rank}" ${isl.rank === state.selectedRank ? "selected" : ""}>#${isl.rank} ${isl.city} ${isl.name} (종합점수 ${isl.score.toFixed(2)}점)</option>`
+    (isl) => `<option value="${isl.rank}" ${isl.rank === state.selectedRank ? "selected" : ""}>#${isl.rank} ${isl.city} ${isl.name}</option>`
   ).join("");
 
   const isl = getSelectedIsland();
@@ -409,8 +409,8 @@ function renderIslandSelect() {
       <div class="font-bold text-slate-100 mt-0.5">${isl.area.toFixed(4)} km² · ${isl.closedSchool}개</div>
     </div>
     <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
-      <div class="text-[10px] text-slate-400">시·군 / 종합점수</div>
-      <div class="font-bold text-sky-300 mt-0.5">${isl.city} · ${isl.score.toFixed(2)}</div>
+      <div class="text-[10px] text-slate-400">시·군</div>
+      <div class="font-bold text-sky-300 mt-0.5">${isl.city}</div>
     </div>`;
 }
 
@@ -532,7 +532,7 @@ function renderTop20Table() {
 
   const tbody = document.getElementById("top20TableBody");
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-500">검색 결과가 없습니다.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">검색 결과가 없습니다.</td></tr>`;
     return;
   }
   tbody.innerHTML = filtered
@@ -549,7 +549,6 @@ function renderTop20Table() {
           }">${isl.ferry}</span></td>
           <td class="py-2.5 px-3 text-right font-mono">${isl.area.toFixed(4)}</td>
           <td class="py-2.5 px-3 text-right">${isl.closedSchool}</td>
-          <td class="py-2.5 px-3 text-right font-bold text-amber-300">${isl.score.toFixed(2)}</td>
           <td class="py-2.5 px-3 text-right font-bold text-sky-300">${etaMap[isl.rank]}분 <span class="text-[10px] font-normal text-slate-500">(${etaRank[isl.rank]}위${state.destId === "auto" ? " · " + destMap[isl.rank] : ""})</span></td>
         </tr>`;
     })

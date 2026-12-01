@@ -269,7 +269,7 @@
             <h2 class="text-sm font-bold text-white">TOP 20 후보 도서 목록 <span class="text-[11px] font-normal text-slate-400">(행을 클릭하면 선택)</span></h2>
             <div class="flex items-center gap-1.5 text-[11px]">
               <span class="text-slate-400">정렬</span>
-              <button type="button" data-sort="score" class="sort-btn px-2.5 py-1 rounded-lg font-semibold border transition">종합점수순</button>
+              <button type="button" data-sort="score" class="sort-btn px-2.5 py-1 rounded-lg font-semibold border transition">번호순</button>
               <button type="button" data-sort="eta" class="sort-btn px-2.5 py-1 rounded-lg font-semibold border transition">ETA 빠른순</button>
             </div>
             <input id="islandSearchInput" type="search" placeholder="섬 이름·시군·순위 검색"
@@ -279,7 +279,7 @@
             <table class="w-full text-xs whitespace-nowrap">
               <thead class="bg-slate-950/90 text-slate-400 sticky top-0">
                 <tr>
-                  <th class="py-2.5 px-3 text-left font-semibold">순위</th>
+                  <th class="py-2.5 px-3 text-left font-semibold">번호</th>
                   <th class="py-2.5 px-3 text-left font-semibold">시·군</th>
                   <th class="py-2.5 px-3 text-left font-semibold">도서명</th>
                   <th class="py-2.5 px-3 text-right font-semibold">인구</th>
@@ -287,7 +287,6 @@
                   <th class="py-2.5 px-3 text-left font-semibold">여객선</th>
                   <th class="py-2.5 px-3 text-right font-semibold">면적(km²)</th>
                   <th class="py-2.5 px-3 text-right font-semibold">폐교</th>
-                  <th class="py-2.5 px-3 text-right font-semibold">종합점수</th>
                   <th class="py-2.5 px-3 text-right font-semibold">총 ETA<span class="font-normal text-[10px]">(무풍·선택 병원)</span></th>
                 </tr>
               </thead>
@@ -301,7 +300,7 @@
     <footer class="max-w-[1600px] w-full mx-auto px-3 sm:px-4 pb-6">
       <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 text-[11px] text-slate-400 leading-relaxed space-y-1.5">
         <div class="font-bold text-slate-300 text-xs">자료 출처 및 기준</div>
-        <div>• 섬 기초 지표(인구·고령화율·여객선·접안시설·면적·폐교·종합점수): 「전남 닥터헬기 신규 인계점 | 상위 후보 도서 분석(TOP 20 핵심 조건표)」, <strong class="text-slate-300">2024.12.31. 기준</strong></div>
+        <div>• 섬 기초 지표(인구·고령화율·여객선·접안시설·면적·폐교) 및 후보 순위: 「전남 닥터헬기 신규 인계점 | 상위 후보 도서 분석(TOP 20 핵심 조건표)」, <strong class="text-slate-300">2024.12.31. 기준</strong></div>
         <div>• 착륙 후보지(인계점)·해상 교통 현황: 「전남 닥터헬기 신규 인계점 TOP 20 착륙 후보지(미시 입지) 분석」 (행정안전부 도로명주소, 전남교육청 폐교찾기, 학교알리미 등 교차 검증)</div>
         <div>• 인계점 좌표: 위 문서의 도로명주소·시설명을 카카오 지도에서 검색하고, 위성사진(카카오 스카이뷰)으로 운동장·물양장 위치 확인</div>
         <div>• 닥터헬기 거점: 목포한국병원 옥상 헬기장 (목포시 상동 148-1)</div>
